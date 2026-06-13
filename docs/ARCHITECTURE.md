@@ -20,7 +20,7 @@ FastAPI API
 services
   |-- encrypted storage
   |-- PDF extraction and OCR fallback
-  |-- lab marker parser
+  |-- lab marker parser with confidence scoring
   |-- educational explanation builder with optional AI provider
   |-- safety filter
   |-- audit logger
@@ -70,8 +70,57 @@ No software is unhackable. LabLens AI uses layered controls to reduce risk and l
 - Storage paths are resolved defensively to prevent path traversal
 - Private storage is the default; no public report URLs
 - File type and size validation happen before processing
+- Login and upload endpoints are rate limited
 - Audit logs record user registration, login, upload, and delete events
+- Audit logs include request ids for traceability
+- Security headers are added to API responses
 - Safety filter blocks diagnostic or prescription-like phrasing
+
+## Observability
+
+The app uses request context middleware to attach a request id to every request. The id is returned as `X-Request-ID`, included in structured JSON request logs, and stored in audit logs for sensitive events.
+
+Clients may provide their own `X-Request-ID` header for cross-system tracing. If omitted, the backend generates a UUID.
+
+Structured request logs include:
+
+- `request_id`
+- `method`
+- `path`
+- `status_code`
+- `duration_ms`
+- `client_ip`
+
+The current logger writes JSON to stdout/stderr, which works well for local development, containers, and hosted log collectors.
+
+## Storage Providers
+
+Report storage is behind a `ReportStorage` interface.
+
+Providers:
+
+- `local`: encrypted files under `LABLENS_STORAGE_DIR`, used for development
+- `s3`: encrypted object upload to an S3-compatible private bucket
+
+The route layer only calls `save`, `read`, and `delete`, so production storage can be swapped without changing report upload logic.
+
+For production, configure:
+
+```text
+LABLENS_STORAGE_PROVIDER=s3
+LABLENS_S3_BUCKET=...
+LABLENS_S3_REGION=...
+LABLENS_S3_ENDPOINT_URL=... # optional for S3-compatible providers
+```
+
+## Abuse Protection
+
+The current rate limiter is intentionally small and in-memory. It protects:
+
+- Login attempts by client IP plus email
+- Report uploads by user id plus client IP
+
+This is enough for local development and a single backend process. A production deployment should move this state to Redis, a managed API gateway, or an edge firewall so limits are shared across all backend instances.
 
 ## Extraction Pipeline
 
@@ -87,6 +136,28 @@ The metadata extractor currently attempts to infer:
 
 - Report date
 - Lab or diagnostics center name
+
+## Report Processing
+
+The upload route now uses a processing service around the report lifecycle:
+
+```text
+uploaded -> processing -> processed
+uploaded -> processing -> failed
+```
+
+Failed reports keep `processing_error`, which lets the frontend show useful retry/error states later. Processing is still synchronous for now, but the model is ready to move into a worker queue.
+
+Parsed lab results store `confidence_score`, based on marker match quality, unit detection, reference range extraction, and status classification.
+
+## Trend Intelligence
+
+Trend APIs support:
+
+- Single marker trend: `/api/reports/trends/{marker_name}`
+- All marker trends: `/api/reports/trends`
+
+The all-marker response groups each parsed marker across all non-deleted reports owned by the current user.
 
 ## Production Hardening Checklist
 

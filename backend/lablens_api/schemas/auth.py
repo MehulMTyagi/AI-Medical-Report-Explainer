@@ -28,3 +28,22 @@ class TokenResponse(BaseModel):
     token_type: str = "bearer"
     user: UserResponse
 
+
+class AccountReportExport(BaseModel):
+    id: str
+    original_filename: str
+    status: str
+    report_date: str | None
+    lab_name: str | None
+    result_count: int
+
+
+class AccountExportResponse(BaseModel):
+    user: UserResponse
+    reports: list[AccountReportExport]
+    safety_notice: str
+
+
+class AccountDeleteResponse(BaseModel):
+    deleted_user_id: str
+    deleted_reports: int

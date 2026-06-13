@@ -11,6 +11,7 @@ def record_audit(
     user_id: str | None = None,
     resource_id: str | None = None,
     ip_address: str | None = None,
+    request_id: str | None = None,
 ) -> None:
     db.add(
         AuditLog(
@@ -19,6 +20,6 @@ def record_audit(
             resource_type=resource_type,
             resource_id=resource_id,
             ip_address=ip_address,
+            request_id=request_id,
         )
     )
-

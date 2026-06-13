@@ -11,8 +11,17 @@ from lablens_api.core.security import (
 )
 from lablens_api.db.models import User
 from lablens_api.db.session import get_db
-from lablens_api.schemas.auth import RegisterRequest, TokenResponse, UserResponse
+from lablens_api.schemas.auth import (
+    AccountDeleteResponse,
+    AccountExportResponse,
+    RegisterRequest,
+    TokenResponse,
+    UserResponse,
+)
 from lablens_api.services.audit import record_audit
+from lablens_api.services.privacy import build_account_export, delete_user_account
+from lablens_api.services.rate_limit import check_login_rate_limit
+from lablens_api.services.storage import storage
 
 router = APIRouter()
 
@@ -37,6 +46,7 @@ def register(payload: RegisterRequest, request: Request, db: Session = Depends(g
         resource_type="user",
         resource_id=user.id,
         ip_address=request.client.host if request.client else None,
+        request_id=getattr(request.state, "request_id", None),
     )
     db.commit()
     db.refresh(user)
@@ -51,6 +61,7 @@ def login(
     db: Session = Depends(get_db),
 ) -> TokenResponse:
     email = form.username.strip().lower()
+    check_login_rate_limit(request, email)
     user = db.scalar(select(User).where(User.email == email))
     if not user or not verify_password(form.password, user.password_hash):
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid credentials")
@@ -62,6 +73,7 @@ def login(
         resource_type="user",
         resource_id=user.id,
         ip_address=request.client.host if request.client else None,
+        request_id=getattr(request.state, "request_id", None),
     )
     db.commit()
     return TokenResponse(access_token=create_access_token(user.id), user=UserResponse.model_validate(user))
@@ -71,3 +83,43 @@ def login(
 def me(current_user: User = Depends(get_current_user)) -> User:
     return current_user
 
+
+@router.get("/me/export", response_model=AccountExportResponse)
+def export_account(
+    request: Request,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> AccountExportResponse:
+    export = build_account_export(db, current_user)
+    record_audit(
+        db,
+        user_id=current_user.id,
+        action="user.exported",
+        resource_type="user",
+        resource_id=current_user.id,
+        ip_address=request.client.host if request.client else None,
+        request_id=getattr(request.state, "request_id", None),
+    )
+    db.commit()
+    return export
+
+
+@router.delete("/me", response_model=AccountDeleteResponse)
+def delete_account(
+    request: Request,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> AccountDeleteResponse:
+    deleted_user_id = current_user.id
+    deleted_reports = delete_user_account(db, storage, current_user)
+    record_audit(
+        db,
+        user_id=None,
+        action="user.deleted",
+        resource_type="user",
+        resource_id=deleted_user_id,
+        ip_address=request.client.host if request.client else None,
+        request_id=getattr(request.state, "request_id", None),
+    )
+    db.commit()
+    return AccountDeleteResponse(deleted_user_id=deleted_user_id, deleted_reports=deleted_reports)

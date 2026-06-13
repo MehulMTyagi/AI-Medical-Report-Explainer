@@ -25,6 +25,18 @@ MARKER_EXPLANATIONS: dict[str, str] = {
     "platelet": "Platelets help blood clot and are interpreted with other blood count findings.",
     "triglycerides": "Triglycerides are a type of fat in the blood, often reviewed with cholesterol markers.",
     "total cholesterol": "Total cholesterol is a combined cholesterol measure reviewed with HDL, LDL, and triglycerides.",
+    "rbc": "RBC count measures red blood cells, which help carry oxygen through the body.",
+    "mcv": "MCV describes the average size of red blood cells.",
+    "mch": "MCH estimates the average amount of hemoglobin in each red blood cell.",
+    "tsh": "TSH is commonly reviewed when doctors assess thyroid function.",
+    "vitamin d": "Vitamin D is reviewed for bone, muscle, and general health context.",
+    "vitamin b12": "Vitamin B12 is important for nerve function and red blood cell production.",
+    "urea": "Urea is a waste product often reviewed with kidney-related markers.",
+    "bun": "BUN is a blood urea nitrogen marker often reviewed with kidney and hydration context.",
+    "uric acid": "Uric acid is a waste product sometimes reviewed with joint, kidney, or metabolic context.",
+    "sodium": "Sodium is an electrolyte important for fluid balance and nerve and muscle function.",
+    "potassium": "Potassium is an electrolyte important for heart, nerve, and muscle function.",
+    "bilirubin": "Bilirubin is a pigment commonly reviewed with liver and bile flow markers.",
 }
 
 

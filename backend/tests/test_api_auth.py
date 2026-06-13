@@ -1,5 +1,7 @@
 from fastapi.testclient import TestClient
 
+from lablens_api.core.config import settings
+
 
 def test_register_login_and_me(client: TestClient) -> None:
     register = client.post(
@@ -44,3 +46,26 @@ def test_wrong_password_is_rejected(client: TestClient) -> None:
 
     assert login.status_code == 401
 
+
+def test_login_rate_limit_blocks_repeated_attempts(client: TestClient, monkeypatch) -> None:
+    monkeypatch.setattr(settings, "login_rate_limit", 2)
+    monkeypatch.setattr(settings, "login_rate_limit_window_seconds", 60)
+    client.post(
+        "/api/auth/register",
+        json={"name": "Mehul", "email": "mehul@example.com", "password": "StrongPass123"},
+    )
+
+    for _ in range(2):
+        response = client.post(
+            "/api/auth/login",
+            data={"username": "mehul@example.com", "password": "WrongPassword123"},
+        )
+        assert response.status_code == 401
+
+    blocked = client.post(
+        "/api/auth/login",
+        data={"username": "mehul@example.com", "password": "WrongPassword123"},
+    )
+
+    assert blocked.status_code == 429
+    assert "Retry-After" in blocked.headers

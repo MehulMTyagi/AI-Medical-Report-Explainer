@@ -20,15 +20,42 @@ POST /api/auth/login
 GET  /api/auth/me
 ```
 
+## Markers
+
+```text
+GET /api/markers
+```
+
+Returns the supported marker catalog and aliases used by the parser.
+
 ## Reports
 
 ```text
 POST   /api/reports
 GET    /api/reports
 GET    /api/reports/{report_id}
+GET    /api/reports/{report_id}/status
+POST   /api/reports/{report_id}/retry
+GET    /api/reports/{report_id}/summary
+GET    /api/reports/{report_id}/export
 DELETE /api/reports/{report_id}
+GET    /api/reports/trends
 GET    /api/reports/trends/{marker_name}
 ```
+
+`/summary` returns a patient-friendly JSON summary. `/export` returns an educational PDF summary and records an audit event.
+
+Reports include a processing status and optional `processing_error`. Lab results include `confidence_score` from the parser.
+
+`/retry` reprocesses the stored encrypted report file and records an audit event.
+
+## Deep Health
+
+```text
+GET /api/health/deep
+```
+
+Returns database, storage, OCR, and AI-provider readiness.
 
 ## Current Upload Behavior
 

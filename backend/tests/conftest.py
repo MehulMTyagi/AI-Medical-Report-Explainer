@@ -12,7 +12,15 @@ from lablens_api.api.routes import reports
 from lablens_api.db.base import Base
 from lablens_api.db.session import get_db
 from lablens_api.main import app
+from lablens_api.services.rate_limit import rate_limiter
 from lablens_api.services.storage import LocalEncryptedStorage
+
+
+@pytest.fixture(autouse=True)
+def reset_rate_limiter() -> Generator[None, None, None]:
+    rate_limiter.reset()
+    yield
+    rate_limiter.reset()
 
 
 @pytest.fixture()
@@ -40,9 +48,12 @@ def client(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Generator[TestCli
     app.dependency_overrides[get_db] = override_get_db
 
     with TestClient(app) as test_client:
+        test_client.app.state.testing_session_factory = TestingSessionLocal
         yield test_client
 
     app.dependency_overrides.clear()
+    if hasattr(app.state, "testing_session_factory"):
+        delattr(app.state, "testing_session_factory")
     Base.metadata.drop_all(bind=engine)
 
 
@@ -82,4 +93,3 @@ def upload_pdf_report(client: TestClient, token: str, *, hba1c: str = "6.2") -> 
     )
     assert response.status_code == 201
     return response.json()
-

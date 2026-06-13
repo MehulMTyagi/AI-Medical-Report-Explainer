@@ -12,6 +12,7 @@ class ParsedLabResult:
     unit: str | None
     reference_range: str | None
     status: str
+    confidence_score: float
     explanation: str
     doctor_questions: list[str]
 
@@ -28,6 +29,18 @@ MARKERS: dict[str, list[str]] = {
     "Platelet": ["platelet", "platelet count"],
     "Triglycerides": ["triglycerides"],
     "Total Cholesterol": ["total cholesterol", "cholesterol total"],
+    "RBC": ["rbc", "red blood cell"],
+    "MCV": ["mcv", "mean corpuscular volume"],
+    "MCH": ["mch", "mean corpuscular hemoglobin", "mean corpuscular haemoglobin"],
+    "TSH": ["tsh", "thyroid stimulating hormone"],
+    "Vitamin D": ["vitamin d", "25-oh vitamin d", "25 hydroxy vitamin d"],
+    "Vitamin B12": ["vitamin b12", "b12"],
+    "Urea": ["urea"],
+    "BUN": ["bun", "blood urea nitrogen"],
+    "Uric Acid": ["uric acid"],
+    "Sodium": ["sodium", "na+"],
+    "Potassium": ["potassium", "k+"],
+    "Bilirubin": ["bilirubin", "total bilirubin"],
 }
 
 VALUE_RE = re.compile(r"(?<![\w.])(\d+(?:\.\d+)?)\s*([a-zA-Z/%]+(?:/[a-zA-Z]+)?)?")
@@ -49,8 +62,9 @@ def parse_lab_results(text: str) -> list[ParsedLabResult]:
         for display_name, aliases in MARKERS.items():
             if display_name in seen:
                 continue
-            if any(_contains_alias(lowered, alias) for alias in aliases):
-                parsed = _parse_marker_line(display_name, line)
+            matched_alias = next((alias for alias in aliases if _contains_alias(lowered, alias)), None)
+            if matched_alias:
+                parsed = _parse_marker_line(display_name, line, matched_alias)
                 if parsed:
                     seen.add(display_name)
                     results.append(parsed)
@@ -84,7 +98,7 @@ def _contains_alias(line: str, alias: str) -> bool:
     return re.search(rf"(?<![a-z0-9]){re.escape(alias)}(?![a-z0-9])", line) is not None
 
 
-def _parse_marker_line(display_name: str, line: str) -> ParsedLabResult | None:
+def _parse_marker_line(display_name: str, line: str, matched_alias: str) -> ParsedLabResult | None:
     marker_alias_index = line.lower().find(display_name.lower())
     searchable = line[marker_alias_index + len(display_name) :] if marker_alias_index >= 0 else line
     value_match = VALUE_RE.search(searchable)
@@ -97,6 +111,13 @@ def _parse_marker_line(display_name: str, line: str) -> ParsedLabResult | None:
     unit = value_match.group(2)
     reference_range = _extract_reference_range(line)
     status = _classify_status(value, reference_range, line)
+    confidence_score = _confidence_score(
+        display_name=display_name,
+        matched_alias=matched_alias,
+        unit=unit,
+        reference_range=reference_range,
+        status=status,
+    )
     explanation, doctor_questions = build_explanation(
         display_name,
         status,
@@ -111,6 +132,7 @@ def _parse_marker_line(display_name: str, line: str) -> ParsedLabResult | None:
         unit=unit,
         reference_range=reference_range,
         status=status,
+        confidence_score=confidence_score,
         explanation=explanation,
         doctor_questions=doctor_questions,
     )
@@ -153,3 +175,23 @@ def _classify_status(value: str, reference_range: str | None, line: str) -> str:
             return "high"
         return "normal"
     return "unknown"
+
+
+def _confidence_score(
+    *,
+    display_name: str,
+    matched_alias: str,
+    unit: str | None,
+    reference_range: str | None,
+    status: str,
+) -> float:
+    score = 0.55
+    if matched_alias == display_name.lower():
+        score += 0.15
+    if unit:
+        score += 0.1
+    if reference_range:
+        score += 0.15
+    if status != "unknown":
+        score += 0.05
+    return round(min(score, 0.98), 2)
