@@ -1,0 +1,45 @@
+name: Backend CI
+
+on:
+  push:
+    branches: ["**"]
+  pull_request:
+
+jobs:
+  backend:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+
+      - name: Install Tesseract
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y tesseract-ocr
+
+      - name: Install backend
+        run: python -m pip install -e ".[dev]"
+
+      - name: Run migrations on SQLite
+        run: |
+          LABLENS_DATABASE_URL=sqlite:///./data/ci.db python -m alembic upgrade head
+
+      - name: Lint
+        run: python -m ruff check .
+
+      - name: Test
+        run: python -m pytest tests -q
+
+      - name: Compile
+        run: python -m compileall lablens_api tests scripts
+
+      - name: Preflight
+        run: python scripts/preflight.py

@@ -69,6 +69,24 @@ uvicorn lablens_api.main:app --reload
 
 If Docker is not installed, install Docker Desktop first or keep using SQLite for local development.
 
+## Docker API Stack
+
+The root Compose file can run both the API and Postgres:
+
+```bash
+docker compose up --build
+```
+
+The API container runs migrations on startup and exposes:
+
+```text
+http://localhost:8000/docs
+```
+
+The backend image includes Tesseract OCR.
+
+CI is configured in `.github/workflows/backend-ci.yml` to run migrations, lint, tests, compile checks, and preflight.
+
 ## Backend Verification
 
 ```bash
@@ -76,6 +94,7 @@ cd backend
 python -m pytest tests -q
 python -m ruff check .
 python -m compileall lablens_api tests
+python scripts/preflight.py
 ```
 
 The current test suite covers auth, duplicate login protection, report upload, upload processing states, user-owned report access, summary/PDF export, delete behavior, single-marker and all-marker trend filtering, OCR setup errors, parser behavior, parser confidence scoring, metadata extraction, deep health checks, local explanation fallback, mocked AI-provider fallback, request IDs, security headers, audit traceability, and educational safety filtering before AI text is saved.
@@ -118,6 +137,17 @@ POST /api/reports/{report_id}/retry
 ```
 
 The retry endpoint reprocesses the encrypted stored report file and records a `report.retried` audit event. This is useful when OCR or parser configuration is fixed after an earlier failure.
+
+## Privacy Controls
+
+```text
+POST   /api/auth/me/password
+GET    /api/auth/me/export
+DELETE /api/auth/me
+GET    /api/reports/{report_id}/download
+```
+
+Users can change password, export account/report metadata, delete their account and stored report files, and download their original report file. Sensitive privacy actions are audit logged with request ids.
 
 ## Security Positioning
 

@@ -1,7 +1,7 @@
 from sqlalchemy import select
 from sqlalchemy.orm import Session, selectinload
 
-from lablens_api.db.models import Report, User
+from lablens_api.db.models import AuditLog, Report, User
 from lablens_api.schemas.auth import AccountExportResponse, AccountReportExport, UserResponse
 from lablens_api.services.safety import SAFETY_NOTICE
 from lablens_api.services.storage import ReportStorage
@@ -38,5 +38,7 @@ def delete_user_account(db: Session, storage: ReportStorage, user: User) -> int:
         if report.storage_key and report.storage_key != "pending":
             storage.delete(report.storage_key)
         deleted_reports += 1
+    for audit_log in db.scalars(select(AuditLog).where(AuditLog.user_id == user.id)):
+        audit_log.user_id = None
     db.delete(user)
     return deleted_reports

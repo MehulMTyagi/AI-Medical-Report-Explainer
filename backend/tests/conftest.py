@@ -8,7 +8,7 @@ from sqlalchemy import create_engine
 from sqlalchemy.orm import Session, sessionmaker
 from sqlalchemy.pool import StaticPool
 
-from lablens_api.api.routes import reports
+from lablens_api.api.routes import auth, reports
 from lablens_api.db.base import Base
 from lablens_api.db.session import get_db
 from lablens_api.main import app
@@ -42,6 +42,11 @@ def client(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Generator[TestCli
 
     monkeypatch.setattr(
         reports,
+        "storage",
+        LocalEncryptedStorage(base_dir=tmp_path / "private-reports"),
+    )
+    monkeypatch.setattr(
+        auth,
         "storage",
         LocalEncryptedStorage(base_dir=tmp_path / "private-reports"),
     )

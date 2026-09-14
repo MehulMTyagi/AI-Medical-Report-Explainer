@@ -85,6 +85,38 @@ def test_report_summary_and_pdf_export(client: TestClient) -> None:
         assert audit_log.request_id == "export-request-1"
 
 
+def test_original_report_download_is_owned_and_audited(client: TestClient) -> None:
+    owner_token = register_user(client, "owner-download@example.com")
+    other_token = register_user(client, "other-download@example.com")
+    pdf_bytes = make_pdf_report(hba1c="6.2")
+    upload = client.post(
+        "/api/reports",
+        headers={"Authorization": f"Bearer {owner_token}"},
+        files={"file": ("original.pdf", pdf_bytes, "application/pdf")},
+    )
+    report_id = upload.json()["id"]
+
+    download = client.get(
+        f"/api/reports/{report_id}/download",
+        headers={"Authorization": f"Bearer {owner_token}", "X-Request-ID": "download-request-1"},
+    )
+    other_download = client.get(
+        f"/api/reports/{report_id}/download",
+        headers={"Authorization": f"Bearer {other_token}"},
+    )
+
+    assert download.status_code == 200
+    assert download.headers["content-type"] == "application/pdf"
+    assert download.content == pdf_bytes
+    assert other_download.status_code == 404
+
+    session_factory = client.app.state.testing_session_factory
+    with session_factory() as db:
+        audit_log = db.query(AuditLog).filter(AuditLog.action == "report.downloaded").one()
+        assert audit_log.resource_id == report_id
+        assert audit_log.request_id == "download-request-1"
+
+
 def test_report_ownership_is_enforced(client: TestClient) -> None:
     owner_token = register_user(client, "owner@example.com")
     other_token = register_user(client, "other@example.com")

@@ -113,6 +113,19 @@ LABLENS_S3_REGION=...
 LABLENS_S3_ENDPOINT_URL=... # optional for S3-compatible providers
 ```
 
+## Privacy Controls
+
+The backend exposes account export, account deletion, and original-report download APIs.
+
+Account deletion:
+
+- Deletes stored report files through the storage provider
+- Deletes the user and report rows
+- Anonymizes existing audit rows by clearing `user_id`
+- Records a final `user.deleted` audit event without a user id
+
+Original report downloads are owner-checked, decrypted through the storage provider, and audit logged.
+
 ## Abuse Protection
 
 The current rate limiter is intentionally small and in-memory. It protects:

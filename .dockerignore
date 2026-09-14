@@ -1,0 +1,11 @@
+.git
+**/__pycache__/
+**/.pytest_cache/
+**/.ruff_cache/
+**/*.py[cod]
+backend/data/
+backend/.env
+backend/.venv/
+backend/lablens_ai_backend.egg-info/
+node_modules/
+

@@ -14,6 +14,8 @@ from lablens_api.db.session import get_db
 from lablens_api.schemas.auth import (
     AccountDeleteResponse,
     AccountExportResponse,
+    PasswordChangeRequest,
+    PasswordChangeResponse,
     RegisterRequest,
     TokenResponse,
     UserResponse,
@@ -82,6 +84,32 @@ def login(
 @router.get("/me", response_model=UserResponse)
 def me(current_user: User = Depends(get_current_user)) -> User:
     return current_user
+
+
+@router.post("/me/password", response_model=PasswordChangeResponse)
+def change_password(
+    payload: PasswordChangeRequest,
+    request: Request,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> PasswordChangeResponse:
+    if not verify_password(payload.current_password, current_user.password_hash):
+        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid current password")
+    if payload.current_password == payload.new_password:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Choose a new password")
+
+    current_user.password_hash = hash_password(payload.new_password)
+    record_audit(
+        db,
+        user_id=current_user.id,
+        action="user.password_changed",
+        resource_type="user",
+        resource_id=current_user.id,
+        ip_address=request.client.host if request.client else None,
+        request_id=getattr(request.state, "request_id", None),
+    )
+    db.commit()
+    return PasswordChangeResponse(status="password_changed")
 
 
 @router.get("/me/export", response_model=AccountExportResponse)

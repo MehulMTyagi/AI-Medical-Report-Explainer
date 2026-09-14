@@ -18,7 +18,13 @@ GET /api/health
 POST /api/auth/register
 POST /api/auth/login
 GET  /api/auth/me
+POST /api/auth/me/password
+GET  /api/auth/me/export
+DELETE /api/auth/me
 ```
+
+`/me/export` returns a JSON privacy export for the current user. `DELETE /me` deletes the user account, report rows, and stored report files, while anonymizing previous audit rows.
+`/me/password` changes the current user's password after verifying the current password.
 
 ## Markers
 
@@ -38,6 +44,7 @@ GET    /api/reports/{report_id}/status
 POST   /api/reports/{report_id}/retry
 GET    /api/reports/{report_id}/summary
 GET    /api/reports/{report_id}/export
+GET    /api/reports/{report_id}/download
 DELETE /api/reports/{report_id}
 GET    /api/reports/trends
 GET    /api/reports/trends/{marker_name}
@@ -48,6 +55,8 @@ GET    /api/reports/trends/{marker_name}
 Reports include a processing status and optional `processing_error`. Lab results include `confidence_score` from the parser.
 
 `/retry` reprocesses the stored encrypted report file and records an audit event.
+
+`/download` returns the original decrypted report file for the owning user and records an audit event.
 
 ## Deep Health
 

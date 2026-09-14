@@ -47,6 +47,57 @@ def test_wrong_password_is_rejected(client: TestClient) -> None:
     assert login.status_code == 401
 
 
+def test_change_password_requires_current_password_and_allows_new_login(
+    client: TestClient,
+) -> None:
+    register = client.post(
+        "/api/auth/register",
+        json={"name": "Mehul", "email": "mehul@example.com", "password": "StrongPass123"},
+    )
+    token = register.json()["access_token"]
+
+    wrong_current = client.post(
+        "/api/auth/me/password",
+        headers={"Authorization": f"Bearer {token}"},
+        json={"current_password": "WrongPass123", "new_password": "NewStrongPass123"},
+    )
+    changed = client.post(
+        "/api/auth/me/password",
+        headers={"Authorization": f"Bearer {token}", "X-Request-ID": "password-change-1"},
+        json={"current_password": "StrongPass123", "new_password": "NewStrongPass123"},
+    )
+    old_login = client.post(
+        "/api/auth/login",
+        data={"username": "mehul@example.com", "password": "StrongPass123"},
+    )
+    new_login = client.post(
+        "/api/auth/login",
+        data={"username": "mehul@example.com", "password": "NewStrongPass123"},
+    )
+
+    assert wrong_current.status_code == 401
+    assert changed.status_code == 200
+    assert changed.json()["status"] == "password_changed"
+    assert old_login.status_code == 401
+    assert new_login.status_code == 200
+
+
+def test_change_password_rejects_same_password(client: TestClient) -> None:
+    register = client.post(
+        "/api/auth/register",
+        json={"name": "Mehul", "email": "mehul@example.com", "password": "StrongPass123"},
+    )
+    token = register.json()["access_token"]
+
+    response = client.post(
+        "/api/auth/me/password",
+        headers={"Authorization": f"Bearer {token}"},
+        json={"current_password": "StrongPass123", "new_password": "StrongPass123"},
+    )
+
+    assert response.status_code == 400
+
+
 def test_login_rate_limit_blocks_repeated_attempts(client: TestClient, monkeypatch) -> None:
     monkeypatch.setattr(settings, "login_rate_limit", 2)
     monkeypatch.setattr(settings, "login_rate_limit_window_seconds", 60)

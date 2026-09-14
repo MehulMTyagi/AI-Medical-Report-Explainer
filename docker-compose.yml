@@ -1,4 +1,22 @@
 services:
+  api:
+    build:
+      context: ./backend
+    container_name: lablens-api
+    restart: unless-stopped
+    env_file:
+      - ./backend/.env.postgres.example
+    environment:
+      LABLENS_DATABASE_URL: postgresql+psycopg://lablens:lablens_dev_password@postgres:5432/lablens
+      LABLENS_TESSERACT_CMD: /usr/bin/tesseract
+    ports:
+      - "8000:8000"
+    volumes:
+      - lablens_api_data:/app/data
+    depends_on:
+      postgres:
+        condition: service_healthy
+
   postgres:
     image: postgres:16-alpine
     container_name: lablens-postgres
@@ -19,4 +37,4 @@ services:
 
 volumes:
   lablens_postgres_data:
-
+  lablens_api_data:
